@@ -1,0 +1,151 @@
+<div class="card m-2 prtg-config" id="prtg-config">
+    <div class="card-header">
+        <h1 class="card-title"><i class="ti ti-heart-rate-monitor me-2" aria-hidden="true"></i>PRTG</h1>
+        <div class="card-actions">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ path('/plugins/prtg/monitor') }}">
+                <i class="ti ti-sitemap me-1" aria-hidden="true"></i>Abrir la monitorización
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="post" data-prtg-config-form>
+            <fieldset {{ editable ? '' : 'disabled' }}>
+                <section class="mb-4" aria-labelledby="prtg-connection-title">
+                    <h2 id="prtg-connection-title" class="h3">Conexión</h2>
+                    <div class="row g-3">
+                        <label class="col-12 col-lg-6">URL de la instancia PRTG
+                            <input class="form-control" type="url" name="url" value="{{ settings.url }}"
+                                   placeholder="https://prtg.ejemplo.local:8443" autocomplete="off">
+                        </label>
+                        <label class="col-12 col-lg-6">Clave de API
+                            <input class="form-control" type="password" name="api_key" value="" autocomplete="new-password"
+                                   placeholder="{{ has_key ? 'Guardada. Déjalo vacío para mantenerla.' : 'Pega la clave de API de PRTG' }}"
+                                   aria-describedby="prtg-key-help">
+                            <span class="form-hint" id="prtg-key-help">
+                                {% if has_key %}
+                                    <i class="ti ti-lock text-success" aria-hidden="true"></i> Hay una clave guardada y cifrada.
+                                {% else %}
+                                    Crea la clave en PRTG desde <em>Configuración de la cuenta → Claves de API</em>.
+                                {% endif %}
+                            </span>
+                        </label>
+                        <label class="col-12 col-md-4">Tiempo máximo de respuesta (segundos)
+                            <input class="form-control" type="number" name="timeout" min="3" max="120" value="{{ settings.timeout }}" required>
+                        </label>
+                        <label class="col-12 col-md-4">Refresco de la pantalla de monitorización (segundos)
+                            <input class="form-control" type="number" name="refresh_seconds" min="15" max="3600" value="{{ settings.refresh_seconds }}" required>
+                        </label>
+                        <div class="col-12 col-md-4 d-flex flex-column justify-content-end">
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="verify_ssl" value="1" {{ settings.verify_ssl ? 'checked' : '' }}>
+                                <span class="form-check-label">Verificar el certificado TLS</span>
+                            </label>
+                            {% if has_key %}
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="clear_api_key" value="1">
+                                    <span class="form-check-label">Borrar la clave guardada</span>
+                                </label>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-outline-primary" data-prtg-test>
+                            <i class="ti ti-plug-connected me-1" aria-hidden="true"></i>Probar conexión
+                        </button>
+                        <span class="text-secondary ms-2 small">Usa los valores del formulario aunque no estén guardados.</span>
+                    </div>
+                    <pre class="prtg-console mt-3" data-prtg-console role="log" aria-live="polite" hidden></pre>
+                </section>
+
+                <section class="mb-4" aria-labelledby="prtg-ticket-title">
+                    <h2 id="prtg-ticket-title" class="h3">Incidencias</h2>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <label class="form-label" for="prtg-entity">Entidad de las incidencias</label>
+                            {{ 'Entity'|itemtype_dropdown({name: 'entities_id', value: settings.entities_id, width: '100%', rand: 'prtg-entity', display_emptychoice: false, readonly: not editable}) }}
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <label class="form-label">Categoría ITIL por defecto</label>
+                            {{ 'ITILCategory'|itemtype_dropdown({name: 'itilcategories_id', value: settings.itilcategories_id, width: '100%', condition: {is_incident: 1}, entity: settings.entities_id, entity_sons: true, readonly: not editable}) }}
+                            <span class="form-hint">Se usa cuando el nodo y sus grupos no tienen categoría propia.</span>
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <label class="form-label">Grupo técnico asignado</label>
+                            {{ 'Group'|itemtype_dropdown({name: 'groups_id_assign', value: settings.groups_id_assign, width: '100%', condition: {is_assign: 1}, entity: settings.entities_id, entity_sons: true, readonly: not editable}) }}
+                        </div>
+                        <label class="col-12 col-md-6 col-xl-3">Impacto
+                            <select class="form-select" name="impact">
+                                {% for value, label in {5: 'Muy alto', 4: 'Alto', 3: 'Medio', 2: 'Bajo', 1: 'Muy bajo'} %}
+                                    <option value="{{ value }}" {{ settings.impact == value ? 'selected' : '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                    </div>
+                </section>
+
+                <section class="mb-4" aria-labelledby="prtg-auto-title">
+                    <h2 id="prtg-auto-title" class="h3">Apertura automática</h2>
+                    <label class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="auto_enabled" value="1" {{ settings.auto_enabled ? 'checked' : '' }}>
+                        <span class="form-check-label">Abrir incidencias automáticamente con las alertas de PRTG</span>
+                    </label>
+                    <p class="text-secondary small mb-3">
+                        La acción automática <strong>prtgalarms</strong> revisa las alertas. Solo actúa cuando una alerta aparece o se reactiva:
+                        si el nodo ya tiene una incidencia abierta, añade un seguimiento en lugar de abrir otra.
+                        {% if task_url %}
+                            <a href="{{ task_url }}">Ver la acción automática</a>{{ task_last_run ? ' (última ejecución: ' ~ task_last_run ~ ')' : '' }}.
+                        {% endif %}
+                    </p>
+                    <div class="row g-3 mb-3">
+                        <label class="col-12 col-md-4">Frecuencia de revisión (minutos)
+                            <input class="form-control" type="number" name="cron_minutes" min="1" max="1440" value="{{ settings.cron_minutes }}" required>
+                        </label>
+                        <label class="col-12 col-md-4">Prioridad mínima del sensor en PRTG
+                            <select class="form-select" name="min_priority">
+                                {% for stars, label in {1: '★☆☆☆☆ (1)', 2: '★★☆☆☆ (2)', 3: '★★★☆☆ (3)', 4: '★★★★☆ (4)', 5: '★★★★★ (5)'} %}
+                                    <option value="{{ stars }}" {{ settings.min_priority == stars ? 'selected' : '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <div class="col-12 col-md-4 d-flex flex-column justify-content-end">
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="auto_followup" value="1" {{ settings.auto_followup ? 'checked' : '' }}>
+                                <span class="form-check-label">Añadir un seguimiento si ya hay una incidencia abierta</span>
+                            </label>
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="auto_ack" value="1" {{ settings.auto_ack ? 'checked' : '' }}>
+                                <span class="form-check-label">Confirmar la alarma en PRTG al abrir la incidencia</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm card-table prtg-rules">
+                            <caption class="visually-hidden">Reglas por criticidad</caption>
+                            <thead><tr><th scope="col">Estado en PRTG</th><th scope="col">Abrir automáticamente</th><th scope="col">Urgencia en GLPI</th></tr></thead>
+                            <tbody>
+                                {% for key, kind in kinds %}
+                                    <tr>
+                                        <th scope="row"><span class="prtg-dot prtg-kind-{{ key }}" aria-hidden="true"></span>{{ kind.label }}</th>
+                                        <td>
+                                            <input class="form-check-input" type="checkbox" name="rule_auto[{{ key }}]" value="1"
+                                                   aria-label="Abrir automáticamente con {{ kind.label }}" {{ settings.rules[key].auto ? 'checked' : '' }}>
+                                        </td>
+                                        <td>
+                                            <select class="form-select form-select-sm w-auto" name="rule_urgency[{{ key }}]" aria-label="Urgencia para {{ kind.label }}">
+                                                {% for value, label in {5: 'Muy alta', 4: 'Alta', 3: 'Media', 2: 'Baja', 1: 'Muy baja'} %}
+                                                    <option value="{{ value }}" {{ settings.rules[key].urgency == value ? 'selected' : '' }}>{{ label }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <button class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1" aria-hidden="true"></i>Guardar</button>
+            </fieldset>
+        </form>
+    </div>
+</div>

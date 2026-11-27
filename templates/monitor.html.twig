@@ -1,0 +1,250 @@
+<div class="prtg-monitor container-fluid px-2 py-2" id="prtg-monitor"
+     data-configured="{{ configured ? '1' : '0' }}"
+     data-refresh="{{ settings.refresh_seconds }}"
+     data-default-category="{{ settings.itilcategories_id }}"
+     data-prtg-url="{{ prtg_url|e('html_attr') }}"
+     data-ticket-url="{{ ticket_form_url|e('html_attr') }}"
+     data-user-name="{{ user_name|e('html_attr') }}"
+     data-can-ticket="{{ can_create_ticket ? '1' : '0' }}"
+     data-can-ack="{{ can_ack ? '1' : '0' }}"
+     data-can-category="{{ can_categorize ? '1' : '0' }}"
+     data-categories="{{ categories|json_encode|e('html_attr') }}"
+     data-ack-durations="{{ ack_durations|json_encode|e('html_attr') }}"
+     data-rules="{{ settings.rules|json_encode|e('html_attr') }}">
+
+    <div class="card mb-2 prtg-header-card">
+        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <i class="ti ti-heart-rate-monitor fs-2 text-primary" aria-hidden="true"></i>
+                <div>
+                    <h1 class="h3 mb-0">Monitorización PRTG</h1>
+                    <div class="small text-secondary" data-prtg-meta>
+                        {% if configured %}Cargando datos de PRTG…{% else %}Sin configurar{% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-1 prtg-summary-pills" data-prtg-summary></div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-prtg-refresh {{ configured ? '' : 'disabled' }}>
+                    <i class="ti ti-refresh me-1" aria-hidden="true"></i>Actualizar
+                </button>
+                <label class="form-check form-switch mb-0 small d-flex align-items-center gap-1" title="Actualizar automáticamente cada {{ settings.refresh_seconds }} s">
+                    <input class="form-check-input" type="checkbox" data-prtg-autorefresh checked {{ configured ? '' : 'disabled' }}>
+                    <span class="form-check-label text-secondary">Auto (<span data-prtg-countdown>{{ settings.refresh_seconds }}</span>s)</span>
+                </label>
+                {% if prtg_url %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ prtg_url }}" target="_blank" rel="noopener noreferrer">
+                        <i class="ti ti-external-link me-1" aria-hidden="true"></i>Abrir PRTG
+                    </a>
+                {% endif %}
+                {% if can_config %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ path('/plugins/prtg/config') }}">
+                        <i class="ti ti-settings me-1" aria-hidden="true"></i>Configuración
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if not configured %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="ti ti-plug-off fs-1 text-secondary mb-2" aria-hidden="true"></i>
+                <h2 class="h3">PRTG no está configurado</h2>
+                <p class="text-secondary mb-3">Configura la URL y la clave de API de tu servidor PRTG para ver el árbol de monitorización.</p>
+                {% if can_config %}
+                    <a class="btn btn-primary" href="{{ path('/plugins/prtg/config') }}">
+                        <i class="ti ti-settings me-1" aria-hidden="true"></i>Ir a la configuración
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <div class="alert alert-danger d-none mb-2" role="alert" data-prtg-error></div>
+
+        <div class="prtg-layout" data-prtg-layout>
+            <section class="card prtg-tree-card" aria-label="Árbol de monitorización PRTG">
+                <div class="card-header py-2 px-3 d-flex flex-wrap align-items-center gap-2 prtg-toolbar">
+                    <div class="input-icon flex-grow-1" style="min-inline-size: 12rem; max-inline-size: 22rem;">
+                        <span class="input-icon-addon"><i class="ti ti-search" aria-hidden="true"></i></span>
+                        <input type="search" class="form-control form-control-sm" placeholder="Buscar nodo, IP o sensor…"
+                               aria-label="Buscar nodo, IP o sensor" data-prtg-search>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar por estado">
+                        <button type="button" class="btn btn-outline-secondary active" data-prtg-filter="all">Todos</button>
+                        <button type="button" class="btn btn-outline-danger" data-prtg-filter="alerts">Solo alertas</button>
+                        <button type="button" class="btn btn-outline-warning" data-prtg-filter="tickets">Con incidencia</button>
+                    </div>
+                    <div class="d-flex align-items-center gap-1 ms-auto">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Desplegar o contraer árbol">
+                            <button type="button" class="btn btn-ghost-secondary" data-prtg-expand-alerts title="Desplegar solo ramas con alertas">
+                                <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Alertas
+                            </button>
+                            <button type="button" class="btn btn-ghost-secondary" data-prtg-expand-all title="Desplegar todo">
+                                <i class="ti ti-chevrons-down" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-ghost-secondary" data-prtg-collapse-all title="Contraer todo">
+                                <i class="ti ti-chevrons-up" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-prtg-toggle-detail
+                                aria-expanded="true" title="Ocultar panel lateral">
+                            <i class="ti ti-layout-sidebar-right-collapse me-1" aria-hidden="true"></i><span>Panel</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="table-responsive prtg-tree-scroll" data-prtg-tree-wrap>
+                    <div class="p-4 text-center text-secondary" data-prtg-loading>
+                        <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                        Consultando PRTG…
+                    </div>
+                    <table class="table card-table table-hover prtg-tree-table d-none" data-prtg-tree-table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Nodo</th>
+                                <th scope="col" class="prtg-col-status">Estado de sensores</th>
+                                <th scope="col" class="prtg-col-tickets">Incidencias</th>
+                                <th scope="col" class="prtg-col-actions text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody data-prtg-tree-body></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <aside class="card prtg-detail-card" aria-label="Resumen del nodo seleccionado" data-prtg-detail>
+                <div class="card-body text-center text-secondary py-5" data-prtg-detail-empty>
+                    <i class="ti ti-click fs-1 mb-2 d-block opacity-50" aria-hidden="true"></i>
+                    Selecciona un grupo o dispositivo del árbol para ver su resumen, sus sensores, su categoría ITIL y su histórico de incidencias.
+                </div>
+                <div class="d-none" data-prtg-detail-content></div>
+            </aside>
+        </div>
+    {% endif %}
+
+    <dialog class="prtg-dialog" data-prtg-ack-dialog aria-labelledby="prtg-ack-title">
+        <form method="dialog" class="card mb-0 border-0" data-prtg-ack-form>
+            <div class="card-header d-flex align-items-center justify-content-between gap-2">
+                <h2 class="card-title h3 mb-0" id="prtg-ack-title">Confirmar alarma en PRTG (Acknowledge)</h2>
+                <button type="button" class="btn-close ms-auto" data-prtg-close-dialog aria-label="Cerrar"></button>
+            </div>
+            <div class="card-body">
+                <p class="small text-secondary mb-3" data-prtg-ack-summary></p>
+                <div class="mb-3">
+                    <label class="form-label" for="prtg-ack-duration">Duración</label>
+                    <select class="form-select" id="prtg-ack-duration" name="minutes">
+                        {% for mins, label in ack_durations %}
+                            <option value="{{ mins }}" {{ mins == 60 ? 'selected' : '' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label" for="prtg-ack-message">Mensaje de confirmación</label>
+                    <textarea class="form-control" id="prtg-ack-message" name="message" rows="3" maxlength="500"
+                              placeholder="Motivo o referencia de la intervención…"></textarea>
+                </div>
+                <div class="alert alert-danger mt-3 mb-0 d-none" data-prtg-ack-error></div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-prtg-close-dialog>Cancelar</button>
+                <button type="submit" class="btn btn-primary" data-prtg-ack-submit>
+                    <i class="ti ti-check me-1" aria-hidden="true"></i>Confirmar en PRTG
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="prtg-dialog prtg-dialog-lg" data-prtg-ticket-dialog aria-labelledby="prtg-ticket-title">
+        <form method="dialog" class="card mb-0 border-0" data-prtg-ticket-form>
+            <div class="card-header d-flex align-items-center justify-content-between gap-2">
+                <h2 class="card-title h3 mb-0" id="prtg-ticket-title">Crear incidencia desde PRTG</h2>
+                <button type="button" class="btn-close ms-auto" data-prtg-close-dialog aria-label="Cerrar"></button>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning d-none mb-3" data-prtg-ticket-existing></div>
+                <div class="mb-3" data-prtg-ticket-mode-wrap>
+                    <label class="form-label">Acción</label>
+                    <div class="d-flex flex-wrap gap-3">
+                        <label class="form-check" data-prtg-mode-followup-option hidden>
+                            <input class="form-check-input" type="radio" name="mode" value="followup">
+                            <span class="form-check-label">Añadir seguimiento a la incidencia abierta</span>
+                        </label>
+                        <label class="form-check">
+                            <input class="form-check-input" type="radio" name="mode" value="create" checked>
+                            <span class="form-check-label">Abrir una incidencia nueva</span>
+                        </label>
+                        <label class="form-check">
+                            <input class="form-check-input" type="radio" name="mode" value="link">
+                            <span class="form-check-label">Vincular a una incidencia existente</span>
+                        </label>
+                    </div>
+                    <select class="form-select form-select-sm mt-2 d-none" name="ticket_id" data-prtg-existing-select aria-label="Incidencia abierta"></select>
+                </div>
+                <div class="mb-3" data-prtg-ticket-link-fields hidden>
+                    <div class="mb-2">
+                        <label class="form-label" for="prtg-ticket-link-id">ID de la incidencia en GLPI</label>
+                        <div class="input-group" style="max-inline-size: 16rem;">
+                            <span class="input-group-text">#</span>
+                            <input class="form-control" type="number" min="1" step="1" id="prtg-ticket-link-id"
+                                   name="link_ticket_id" placeholder="Ej. 15239">
+                        </div>
+                    </div>
+                    <label class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="link_followup" value="1" data-prtg-link-followup>
+                        <span class="form-check-label">Añadir también un seguimiento con los datos actuales de PRTG</span>
+                    </label>
+                </div>
+                <div data-prtg-ticket-create-fields>
+                    <div class="mb-3">
+                        <label class="form-label" for="prtg-ticket-name">Título de la incidencia</label>
+                        <input class="form-control" id="prtg-ticket-name" name="name" maxlength="250" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label" for="prtg-ticket-category">Categoría ITIL</label>
+                            <select class="form-select" id="prtg-ticket-category" name="itilcategories_id"></select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label" for="prtg-ticket-urgency">Urgencia</label>
+                            <select class="form-select" id="prtg-ticket-urgency" name="urgency">
+                                {% for value, label in {5: 'Muy alta', 4: 'Alta', 3: 'Media', 2: 'Baja', 1: 'Muy baja'} %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="form-label">Sensores a incluir</div>
+                    <div class="prtg-sensor-checklist border rounded p-2" data-prtg-ticket-sensors></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="prtg-ticket-notes">Notas adicionales</label>
+                    <textarea class="form-control" id="prtg-ticket-notes" name="notes" rows="2" placeholder="Observaciones opcionales…"></textarea>
+                </div>
+                {% if can_ack %}
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-0" data-prtg-ticket-ack-wrap>
+                        <label class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="ack" value="1">
+                            <span class="form-check-label">Confirmar la alarma en PRTG al guardar</span>
+                        </label>
+                        <select class="form-select form-select-sm w-auto" name="ack_minutes" aria-label="Duración de confirmación">
+                            {% for mins, label in ack_durations %}
+                                <option value="{{ mins }}" {{ mins == 60 ? 'selected' : '' }}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <div class="alert alert-danger mt-3 mb-0 d-none" data-prtg-ticket-error></div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-prtg-close-dialog>Cancelar</button>
+                <button type="submit" class="btn btn-primary" data-prtg-ticket-submit>
+                    <i class="ti ti-ticket me-1" aria-hidden="true"></i>Crear incidencia
+                </button>
+            </div>
+        </form>
+    </dialog>
+</div>
