@@ -32,6 +32,7 @@ final class Settings
         'entities_id' => 0,
         'itilcategories_id' => 0,
         'groups_id_assign' => 0,
+        'users_id_requester' => 0,
         'impact' => 3,
         'auto_enabled' => false,
         'cron_minutes' => 5,
@@ -62,6 +63,7 @@ final class Settings
         $values = Config::getConfigurationValues(self::CONTEXT, ['settings']);
         $stored = json_decode($values['settings'] ?? '', true);
         $settings = array_replace(self::DEFAULTS, is_array($stored) ? $stored : []);
+        $settings['users_id_requester'] = max(0, (int) ($settings['users_id_requester'] ?? 0));
         $rules = is_array($settings['rules']) ? $settings['rules'] : [];
         foreach (self::DEFAULTS['rules'] as $kind => $default) {
             $rule = is_array($rules[$kind] ?? null) ? $rules[$kind] : [];

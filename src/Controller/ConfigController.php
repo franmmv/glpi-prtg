@@ -21,6 +21,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
+use User;
 
 final class ConfigController implements PublicService
 {
@@ -54,6 +55,7 @@ final class ConfigController implements PublicService
                     'entities_id' => max(0, $form->getInt('entities_id')),
                     'itilcategories_id' => max(0, $form->getInt('itilcategories_id')),
                     'groups_id_assign' => max(0, $form->getInt('groups_id_assign')),
+                    'users_id_requester' => max(0, $form->getInt('users_id_requester')),
                     'impact' => min(5, max(1, $form->getInt('impact', 3))),
                     'auto_enabled' => $form->getBoolean('auto_enabled'),
                     'cron_minutes' => min(1440, max(1, $form->getInt('cron_minutes', 5))),
@@ -162,6 +164,9 @@ final class ConfigController implements PublicService
         }
         if ($settings['groups_id_assign'] && !(new Group())->getFromDB($settings['groups_id_assign'])) {
             $add('warn', 'El grupo asignado no existe.');
+        }
+        if ($settings['users_id_requester'] && !(new User())->getFromDB($settings['users_id_requester'])) {
+            $add('warn', 'El usuario solicitante/autor configurado no existe.');
         }
         $task = new CronTask();
         if (!$task->getFromDBbyName(AlarmSync::class, AlarmSync::TASK)) {

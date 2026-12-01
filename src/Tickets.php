@@ -124,7 +124,13 @@ final class Tickets
             $user_id = (int) (Session::getLoginUserID() ?: 0);
             if ($user_id > 0) {
                 $input['_users_id_requester'] = $user_id;
+                $input['users_id_recipient'] = $user_id;
             }
+        } elseif (!empty($settings['users_id_requester'])) {
+            $user_id = (int) $settings['users_id_requester'];
+            $input['_users_id_requester'] = $user_id;
+            $input['users_id_recipient'] = $user_id;
+            $input['_auto_import'] = true;
         }
         if (!empty($settings['groups_id_assign'])) {
             $input['_groups_id_assign'] = (int) $settings['groups_id_assign'];
@@ -142,14 +148,21 @@ final class Tickets
     {
         $content = '<p><strong>Nueva alerta de PRTG asociada a este nodo.</strong></p>'
             . self::content($device, $path, $sensors, $notes);
-        $followup = new ITILFollowup();
-        if (!$followup->add([
+        $followup_input = [
             'itemtype' => Ticket::class,
             'items_id' => $ticket_id,
             'content' => $content,
             'is_private' => 0,
             'requesttypes_id' => 0,
-        ])) {
+        ];
+        if ($origin === 'auto') {
+            $auto_user_id = (int) (Settings::get()['users_id_requester'] ?? 0);
+            if ($auto_user_id > 0) {
+                $followup_input['users_id'] = $auto_user_id;
+            }
+        }
+        $followup = new ITILFollowup();
+        if (!$followup->add($followup_input)) {
             throw new RuntimeException(sprintf('GLPI no pudo añadir el seguimiento a la incidencia #%d.', $ticket_id));
         }
         self::record($ticket_id, $device, $sensors, $origin);
@@ -370,7 +383,9 @@ final class Tickets
     private static function record(int $ticket_id, array $device, array $sensors, string $origin): void
     {
         global $DB;
-        $user = (int) (Session::getLoginUserID() ?: 0);
+        $user = $origin === 'auto'
+            ? (int) (Settings::get()['users_id_requester'] ?? 0)
+            : (int) (Session::getLoginUserID() ?: 0);
         foreach ($sensors ?: [null] as $sensor) {
             $DB->insert(Settings::LINKS, [
                 'tickets_id' => $ticket_id,

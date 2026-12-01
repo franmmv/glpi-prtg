@@ -60,26 +60,32 @@
                 <section class="mb-4" aria-labelledby="prtg-ticket-title">
                     <h2 id="prtg-ticket-title" class="h3">Incidencias</h2>
                     <div class="row g-3">
-                        <div class="col-12 col-md-6 col-xl-3">
+                        <div class="col-12 col-md-6 col-xl-4">
                             <label class="form-label" for="prtg-entity">Entidad de las incidencias</label>
                             {{ 'Entity'|itemtype_dropdown({name: 'entities_id', value: settings.entities_id, width: '100%', rand: 'prtg-entity', display_emptychoice: false, readonly: not editable}) }}
                         </div>
-                        <div class="col-12 col-md-6 col-xl-3">
+                        <div class="col-12 col-md-6 col-xl-4">
                             <label class="form-label">Categoría ITIL por defecto</label>
                             {{ 'ITILCategory'|itemtype_dropdown({name: 'itilcategories_id', value: settings.itilcategories_id, width: '100%', condition: {is_incident: 1}, entity: settings.entities_id, entity_sons: true, readonly: not editable}) }}
                             <span class="form-hint">Se usa cuando el nodo y sus grupos no tienen categoría propia.</span>
                         </div>
-                        <div class="col-12 col-md-6 col-xl-3">
+                        <div class="col-12 col-md-6 col-xl-4">
                             <label class="form-label">Grupo técnico asignado</label>
                             {{ 'Group'|itemtype_dropdown({name: 'groups_id_assign', value: settings.groups_id_assign, width: '100%', condition: {is_assign: 1}, entity: settings.entities_id, entity_sons: true, readonly: not editable}) }}
                         </div>
-                        <label class="col-12 col-md-6 col-xl-3">Impacto
-                            <select class="form-select" name="impact">
+                        <div class="col-12 col-md-6 col-xl-4">
+                            <label class="form-label">Usuario solicitante / autor (automático)</label>
+                            {{ 'User'|itemtype_dropdown({name: 'users_id_requester', value: settings.users_id_requester, width: '100%', right: 'all', entity: settings.entities_id, entity_sons: true, readonly: not editable}) }}
+                            <span class="form-hint">Se asigna como solicitante y autor en incidencias y seguimientos automáticos. En creación manual se usa el usuario conectado.</span>
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-4">
+                            <label class="form-label" for="prtg-impact">Impacto</label>
+                            <select class="form-select" id="prtg-impact" name="impact">
                                 {% for value, label in {5: 'Muy alto', 4: 'Alto', 3: 'Medio', 2: 'Bajo', 1: 'Muy bajo'} %}
                                     <option value="{{ value }}" {{ settings.impact == value ? 'selected' : '' }}>{{ label }}</option>
                                 {% endfor %}
                             </select>
-                        </label>
+                        </div>
                     </div>
                 </section>
 
